@@ -15,8 +15,9 @@ const INITIAL_SPAWN_INTERVAL = 1000;
 const SPAWN_INTERVAL_DECREMENT = 10;
 const MIN_SPAWN_INTERVAL = 200;
 const STAR_FALL_SPEED = 4;
-const POWERUP_FALL_SPEED = 6; // Harder to catch (faster)
-const POWERUP_DURATION = 10000; // 10 seconds
+const POWERUP_FALL_SPEED = 6;
+const POWERUP_DURATION = 10000;
+const CAT_SPEED = 10; // Fast distraction
 
 canvas.width = CANVAS_WIDTH;
 canvas.height = CANVAS_HEIGHT;
@@ -29,9 +30,10 @@ let isSelectingChar = true;
 let spawnInterval = INITIAL_SPAWN_INTERVAL;
 let lastSpawnTime = 0;
 let lastPowerupSpawnTime = 0;
-let powerupSpawnInterval = 8000; // Powerups spawn every 8 seconds
+let powerupSpawnInterval = 8000;
 let stars = [];
 let powerups = [];
+let cats = [];
 let keys = {};
 
 // Powerup Effects
@@ -54,6 +56,9 @@ jirafaImage.src = 'jirafa.png';
 
 const flotadorImage = new Image();
 flotadorImage.src = 'flotador.png';
+
+const gatoImage = new Image();
+gatoImage.src = 'gato.png';
 
 const player = {
     x: CANVAS_WIDTH / 2 - 40,
@@ -97,6 +102,7 @@ function showSelectionScreen() {
     selectionScreen.classList.remove('hidden');
     stars = []; 
     powerups = [];
+    cats = [];
     clearPowerups();
 }
 
@@ -115,6 +121,7 @@ function resetGameState() {
     spawnInterval = INITIAL_SPAWN_INTERVAL;
     stars = [];
     powerups = [];
+    cats = [];
     clearPowerups();
     isGameOver = false;
     player.x = CANVAS_WIDTH / 2 - 40;
@@ -128,20 +135,12 @@ function resetGameState() {
 function spawnStar() {
     const starWidth = 40;
     const starHeight = 40;
-    
-    // Calculate star travel time (distance to player's Y / speed)
     const currentStarSpeed = flotadorActive ? STAR_FALL_SPEED / 2 : STAR_FALL_SPEED;
     const starTravelDistance = player.y - 0;
     const starTravelTime = starTravelDistance / currentStarSpeed;
-    
-    // Calculate max horizontal distance player can cover in that time
     const maxPlayerDistance = starTravelTime * PLAYER_SPEED;
-    
-    // Define reachable range based on current player position
     const minX = Math.max(0, player.x - maxPlayerDistance);
     const maxX = Math.min(CANVAS_WIDTH - starWidth, player.x + player.width + maxPlayerDistance);
-    
-    // Randomize within the reachable range
     const x = Math.random() * (maxX - minX) + minX;
     
     stars.push({
@@ -156,7 +155,6 @@ function spawnPowerup() {
     const type = Math.random() > 0.5 ? 'jirafa' : 'flotador';
     const width = 40;
     const height = 40;
-    // Powerups spawn randomly across the screen
     const x = Math.random() * (CANVAS_WIDTH - width);
     
     powerups.push({
@@ -166,6 +164,23 @@ function spawnPowerup() {
         height: height,
         type: type,
         image: type === 'jirafa' ? jirafaImage : flotadorImage
+    });
+}
+
+function spawnCat() {
+    const width = 80;
+    const height = 80;
+    // Spawn from left or right
+    const fromLeft = Math.random() > 0.5;
+    const x = fromLeft ? -width : CANVAS_WIDTH;
+    const speed = fromLeft ? CAT_SPEED : -CAT_SPEED;
+    
+    cats.push({
+        x: x,
+        y: player.y + (player.height / 2) - (height / 2), // Near player height
+        width: width,
+        height: height,
+        speed: speed
     });
 }
 
@@ -190,8 +205,13 @@ function update(timestamp) {
     if (timestamp - lastPowerupSpawnTime > powerupSpawnInterval) {
         spawnPowerup();
         lastPowerupSpawnTime = timestamp;
-        // Randomize next interval a bit
         powerupSpawnInterval = 7000 + Math.random() * 5000;
+    }
+    
+    // Cat Spawning (Distraction)
+    // Individual random chance for each cat - Unlimited
+    if (Math.random() < 0.003) { // Slightly adjusted probability
+        spawnCat();
     }
 
     // Update Stars
@@ -200,7 +220,6 @@ function update(timestamp) {
         const star = stars[i];
         star.y += currentStarSpeed;
 
-        // Collision with Player
         if (
             star.x < player.x + player.width &&
             star.x + star.width > player.x &&
@@ -210,20 +229,15 @@ function update(timestamp) {
             stars.splice(i, 1);
             score += 100;
             scoreElement.textContent = score;
-            
-            // Difficulty Scaling
             spawnInterval = Math.max(MIN_SPAWN_INTERVAL, spawnInterval - SPAWN_INTERVAL_DECREMENT);
             continue;
         }
 
-        // Missed Star
         if (star.y > CANVAS_HEIGHT) {
             stars.splice(i, 1);
             lives--;
             livesElement.textContent = lives;
-            if (lives <= 0) {
-                endGame();
-            }
+            if (lives <= 0) endGame();
         }
     }
 
@@ -232,7 +246,6 @@ function update(timestamp) {
         const pu = powerups[i];
         pu.y += POWERUP_FALL_SPEED;
 
-        // Collision with Player
         if (
             pu.x < player.x + player.width &&
             pu.x + pu.width > player.x &&
@@ -244,9 +257,17 @@ function update(timestamp) {
             continue;
         }
 
-        // Missed Powerup
-        if (pu.y > CANVAS_HEIGHT) {
-            powerups.splice(i, 1);
+        if (pu.y > CANVAS_HEIGHT) powerups.splice(i, 1);
+    }
+    
+    // Update Cats
+    for (let i = cats.length - 1; i >= 0; i--) {
+        const cat = cats[i];
+        cat.x += cat.speed;
+        
+        // Remove when off-screen
+        if (cat.x < -cat.width || cat.x > CANVAS_WIDTH) {
+            cats.splice(i, 1);
         }
     }
 }
@@ -255,7 +276,7 @@ function applyPowerup(type) {
     if (type === 'jirafa') {
         jirafaActive = true;
         player.height = player.tallHeight;
-        player.y = CANVAS_HEIGHT - player.tallHeight - 20; // Move up a bit to match base
+        player.y = CANVAS_HEIGHT - player.tallHeight - 20;
         if (jirafaTimer) clearTimeout(jirafaTimer);
         jirafaTimer = setTimeout(() => {
             jirafaActive = false;
@@ -272,24 +293,23 @@ function applyPowerup(type) {
 }
 
 function draw() {
-    // Background
     ctx.drawImage(backgroundImage, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
     if (!isSelectingChar) {
-        // Player
         ctx.drawImage(playerImage, player.x, player.y, player.width, player.height);
 
-        // Stars
         stars.forEach(star => {
             ctx.drawImage(starImage, star.x, star.y, star.width, star.height);
         });
 
-        // Powerups
         powerups.forEach(pu => {
             ctx.drawImage(pu.image, pu.x, pu.y, pu.width, pu.height);
         });
+        
+        cats.forEach(cat => {
+            ctx.drawImage(gatoImage, cat.x, cat.y, cat.width, cat.height);
+        });
 
-        // Active Powerup Indicators
         if (jirafaActive || flotadorActive) {
             ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
             ctx.font = "bold 20px Arial";
@@ -317,5 +337,4 @@ function endGame() {
     gameOverScreen.classList.remove('hidden');
 }
 
-// Start Loop
 requestAnimationFrame(gameLoop);
