@@ -34,6 +34,7 @@ let powerupSpawnInterval = 8000;
 let stars = [];
 let powerups = [];
 let cats = [];
+let bombs = [];
 let keys = {};
 let touches = {};
 
@@ -60,6 +61,9 @@ flotadorImage.src = 'flotador.png';
 
 const gatoImage = new Image();
 gatoImage.src = 'gato.png';
+
+const bombaImage = new Image();
+bombaImage.src = 'bomba.png';
 
 const player = {
     x: CANVAS_WIDTH / 2 - 40,
@@ -147,6 +151,7 @@ function showSelectionScreen() {
     stars = []; 
     powerups = [];
     cats = [];
+    bombs = [];
     clearPowerups();
 }
 
@@ -166,6 +171,7 @@ function resetGameState() {
     stars = [];
     powerups = [];
     cats = [];
+    bombs = [];
     clearPowerups();
     isGameOver = false;
     player.x = CANVAS_WIDTH / 2 - 40;
@@ -192,6 +198,25 @@ function spawnStar() {
         y: -starHeight,
         width: starWidth,
         height: starHeight
+    });
+}
+
+function spawnBomb() {
+    const bombWidth = 40;
+    const bombHeight = 40;
+    const currentSpeed = flotadorActive ? STAR_FALL_SPEED / 2 : STAR_FALL_SPEED;
+    const travelDistance = player.y - 0;
+    const travelTime = travelDistance / currentSpeed;
+    const maxPlayerDistance = travelTime * PLAYER_SPEED;
+    const minX = Math.max(0, player.x - maxPlayerDistance);
+    const maxX = Math.min(CANVAS_WIDTH - bombWidth, player.x + player.width + maxPlayerDistance);
+    const x = Math.random() * (maxX - minX) + minX;
+    
+    bombs.push({
+        x: x,
+        y: -bombHeight,
+        width: bombWidth,
+        height: bombHeight
     });
 }
 
@@ -241,7 +266,11 @@ function update(timestamp) {
 
     // Star Spawning
     if (timestamp - lastSpawnTime > spawnInterval) {
-        spawnStar();
+        if (Math.random() < 0.2) { // 20% chance for a bomb
+            spawnBomb();
+        } else {
+            spawnStar();
+        }
         lastSpawnTime = timestamp;
     }
 
@@ -282,6 +311,27 @@ function update(timestamp) {
             lives--;
             livesElement.textContent = lives;
             if (lives <= 0) endGame();
+        }
+    }
+
+    // Update Bombs
+    const currentBombSpeed = currentStarSpeed;
+    for (let i = bombs.length - 1; i >= 0; i--) {
+        const bomb = bombs[i];
+        bomb.y += currentBombSpeed;
+
+        if (
+            bomb.x < player.x + player.width &&
+            bomb.x + bomb.width > player.x &&
+            bomb.y < player.y + player.height &&
+            bomb.y + bomb.height > player.y
+        ) {
+            endGame();
+            continue;
+        }
+
+        if (bomb.y > CANVAS_HEIGHT) {
+            bombs.splice(i, 1);
         }
     }
 
@@ -344,6 +394,10 @@ function draw() {
 
         stars.forEach(star => {
             ctx.drawImage(starImage, star.x, star.y, star.width, star.height);
+        });
+
+        bombs.forEach(bomb => {
+            ctx.drawImage(bombaImage, bomb.x, bomb.y, bomb.width, bomb.height);
         });
 
         powerups.forEach(pu => {
