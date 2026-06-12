@@ -35,6 +35,7 @@ let stars = [];
 let powerups = [];
 let cats = [];
 let keys = {};
+let touches = {};
 
 // Powerup Effects
 let jirafaActive = false;
@@ -80,6 +81,49 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
     keys[e.key] = false;
 });
+
+// Touch Handling
+canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    handleTouches(e.touches);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    handleTouches(e.touches);
+}, { passive: false });
+
+canvas.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    handleTouches(e.touches);
+}, { passive: false });
+
+function handleTouches(touchList) {
+    touches = {};
+    for (let i = 0; i < touchList.length; i++) {
+        const touch = touchList[i];
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = CANVAS_WIDTH / rect.width;
+        const x = (touch.clientX - rect.left) * scaleX;
+        
+        if (x < CANVAS_WIDTH / 2) {
+            touches['left'] = true;
+        } else {
+            touches['right'] = true;
+        }
+    }
+}
+
+// Scaling Logic
+function resizeGame() {
+    const windowWidth = window.innerWidth;
+    const windowHeight = window.innerHeight;
+    const scale = Math.min(windowWidth / 800, windowHeight / 600);
+    document.documentElement.style.setProperty('--game-scale', scale);
+}
+
+window.addEventListener('resize', resizeGame);
+resizeGame();
 
 charOptions.forEach(option => {
     option.addEventListener('click', () => {
@@ -188,10 +232,10 @@ function update(timestamp) {
     if (isGameOver || isSelectingChar) return;
 
     // Player Movement
-    if (keys['ArrowLeft'] && player.x > 0) {
+    if ((keys['ArrowLeft'] || touches['left']) && player.x > 0) {
         player.x -= PLAYER_SPEED;
     }
-    if (keys['ArrowRight'] && player.x < CANVAS_WIDTH - player.width) {
+    if ((keys['ArrowRight'] || touches['right']) && player.x < CANVAS_WIDTH - player.width) {
         player.x += PLAYER_SPEED;
     }
 

@@ -13,8 +13,18 @@ body {
 
 #game-container {
     position: relative;
+    width: 800px;
+    height: 600px;
     box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
     border: 4px solid #444;
+    overflow: hidden;
+    transform-origin: center;
+}
+
+@media (max-width: 800px), (max-height: 600px) {
+    #game-container {
+        transform: scale(var(--game-scale, 1));
+    }
 }
 
 canvas {
@@ -127,6 +137,35 @@ canvas {
 
 #game-over-screen.hidden {
     display: none;
+}
+
+#final-score {
+    color: #ffcc00;
+    font-weight: bold;
+}
+
+#restart-btn {
+    margin-top: 30px;
+    padding: 15px 40px;
+    font-size: 24px;
+    font-weight: bold;
+    color: black;
+    background-color: #ffcc00;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 15px rgba(255, 204, 0, 0.3);
+}
+
+#restart-btn:hover {
+    background-color: #ffaa00;
+    transform: scale(1.1);
+    box-shadow: 0 6px 20px rgba(255, 170, 0, 0.5);
+}
+
+#restart-btn:active {
+    transform: scale(0.95);
 }
 
 h1 {
