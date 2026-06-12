@@ -38,6 +38,12 @@ let bombs = [];
 let keys = {};
 let touches = {};
 
+// Fixed Timestep Variables
+let lastTime = 0;
+const timestep = 1000 / 60; // 60 FPS target
+let accumulator = 0;
+let gameTime = 0;
+
 // Powerup Effects
 let jirafaActive = false;
 let flotadorActive = false;
@@ -178,8 +184,13 @@ function resetGameState() {
     
     scoreElement.textContent = score;
     livesElement.textContent = lives;
-    lastSpawnTime = performance.now();
-    lastPowerupSpawnTime = performance.now();
+    
+    // Reset timers for fixed timestep
+    gameTime = 0;
+    lastSpawnTime = 0;
+    lastPowerupSpawnTime = 0;
+    lastTime = performance.now();
+    accumulator = 0;
 }
 
 function spawnStar() {
@@ -424,7 +435,22 @@ function draw() {
 }
 
 function gameLoop(timestamp) {
-    update(timestamp);
+    if (!lastTime) lastTime = timestamp;
+    
+    let elapsed = timestamp - lastTime;
+    lastTime = timestamp;
+
+    // Cap elapsed time to avoid "spiral of death" (e.g. after tab was backgrounded)
+    if (elapsed > 250) elapsed = 250;
+
+    accumulator += elapsed;
+
+    while (accumulator >= timestep) {
+        update(gameTime);
+        gameTime += timestep;
+        accumulator -= timestep;
+    }
+
     draw();
     requestAnimationFrame(gameLoop);
 }
